@@ -214,14 +214,16 @@ fun InventoryScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedButton(
-                    onClick = onAddProduct,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Agregar producto", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (com.duoc.cappucare.model.UserSession.canAddProducts()) {
+                    OutlinedButton(
+                        onClick = onAddProduct,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Agregar producto", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

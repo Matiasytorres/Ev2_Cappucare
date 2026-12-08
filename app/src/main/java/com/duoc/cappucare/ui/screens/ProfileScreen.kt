@@ -40,7 +40,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,13 +59,13 @@ import androidx.compose.ui.unit.sp
 import com.duoc.cappucare.data.MovementEntity
 import com.duoc.cappucare.data.MovementType
 import com.duoc.cappucare.data.ProductEntity
+import com.duoc.cappucare.model.UserSession
 import com.duoc.cappucare.ui.theme.AlertRedDark
 import com.duoc.cappucare.ui.theme.BackgroundGray
 import com.duoc.cappucare.ui.theme.TealDark
 import com.duoc.cappucare.ui.theme.TealLight
 import com.duoc.cappucare.ui.theme.TealPrimary
 import java.util.Calendar
-
 
 @Composable
 fun ProfileScreen(
@@ -76,6 +75,7 @@ fun ProfileScreen(
     onLogout: () -> Unit
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
+    val user = UserSession.currentUser
 
     val todayStart = remember {
         Calendar.getInstance().apply {
@@ -146,8 +146,16 @@ fun ProfileScreen(
                 }
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
-                    Text("Laura Godoy", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                    Text("Farmacéutica", fontSize = 14.sp, color = Color.Gray)
+                    Text(user?.name ?: "Usuario", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text(user?.jobTitle ?: "", fontSize = 14.sp, color = Color.Gray)
+                    user?.role?.let {
+                        Text(
+                            text = it.name.lowercase().replaceFirstChar { c -> c.uppercase() },
+                            fontSize = 11.sp,
+                            color = TealPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -200,6 +208,7 @@ fun ProfileScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showLogoutDialog = false
+                    UserSession.logout()
                     onLogout()
                 }) {
                     Text("Cerrar sesión", color = AlertRedDark, fontWeight = FontWeight.Bold)
@@ -211,6 +220,7 @@ fun ProfileScreen(
         )
     }
 }
+
 @Composable
 private fun ProfileCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(

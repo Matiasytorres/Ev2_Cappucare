@@ -72,6 +72,7 @@ import com.duoc.cappucare.data.MovementType
 import com.duoc.cappucare.data.ProductEntity
 import com.duoc.cappucare.model.ExpiryStatus
 import com.duoc.cappucare.model.ExpiryUtils
+import com.duoc.cappucare.model.UserSession
 import com.duoc.cappucare.ui.theme.AlertRedDark
 import com.duoc.cappucare.ui.theme.BackgroundGray
 import com.duoc.cappucare.ui.theme.StatusGreen
@@ -83,11 +84,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Pantalla Detalle de producto (mockup "Detalle producto").
- * Arriba: ficha, información general, lotes e información médica.
- * Abajo: el formulario de movimientos de siempre (lo reemplazará la tarjeta MovementDialog).
- */
 @Composable
 fun ProductDetailScreen(
     product: ProductEntity?,
@@ -122,7 +118,6 @@ fun ProductDetailScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // ---------- Barra superior ----------
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
@@ -135,11 +130,15 @@ fun ProductDetailScreen(
                     modifier = Modifier.weight(1f)
                 )
                 if (product != null) {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar producto", tint = TealDark)
+                    if (UserSession.canAddProducts()) {
+                        IconButton(onClick = onEdit) {
+                            Icon(Icons.Default.Edit, contentDescription = "Editar producto", tint = TealDark)
+                        }
                     }
-                    IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar producto", tint = AlertRedDark)
+                    if (UserSession.canDeleteProducts()) {
+                        IconButton(onClick = { showDeleteDialog = true }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Eliminar producto", tint = AlertRedDark)
+                        }
                     }
                 }
             }
@@ -150,7 +149,6 @@ fun ProductDetailScreen(
             return@LazyColumn
         }
 
-        // ---------- Ficha: imagen + nombre + estado + SKU ----------
         item {
             val (badgeText, badgeColor) = when {
                 product.stock == 0 -> "Agotado" to AlertRedDark
@@ -203,7 +201,6 @@ fun ProductDetailScreen(
             }
         }
 
-        // ---------- Información general ----------
         item { Text("Información general", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
         item {
             Row(
@@ -237,7 +234,6 @@ fun ProductDetailScreen(
             }
         }
 
-        // ---------- Lotes y vencimientos (desplegable) ----------
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -271,7 +267,6 @@ fun ProductDetailScreen(
             }
         }
 
-        // ---------- Información médica ----------
         item { Text("Información médica", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
         item {
             Card(
@@ -290,61 +285,61 @@ fun ProductDetailScreen(
             }
         }
 
-        // ---------- Registrar movimiento (sin cambios) ----------
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Registrar movimiento", fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = quantity,
-                        onValueChange = { quantity = it.filter { c -> c.isDigit() } },
-                        label = { Text("Cantidad") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = reason,
-                        onValueChange = { reason = it },
-                        label = { Text("Motivo") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = responsible,
-                        onValueChange = { responsible = it },
-                        label = { Text("Responsable") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { submit(MovementType.INGRESO) },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Ingreso") }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        OutlinedButton(
-                            onClick = { submit(MovementType.SALIDA) },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Salida (venta)") }
-                    }
-                    if (message != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(message, modifier = Modifier.weight(1f), fontSize = 13.sp)
-                            TextButton(onClick = onClearMessage) { Text("OK") }
+        if (UserSession.canRegisterMovements()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Registrar movimiento", fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = quantity,
+                            onValueChange = { quantity = it.filter { c -> c.isDigit() } },
+                            label = { Text("Cantidad") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = reason,
+                            onValueChange = { reason = it },
+                            label = { Text("Motivo") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = responsible,
+                            onValueChange = { responsible = it },
+                            label = { Text("Responsable") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = { submit(MovementType.INGRESO) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Ingreso") }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = { submit(MovementType.SALIDA) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Salida (venta)") }
+                        }
+                        if (message != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(message, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                TextButton(onClick = onClearMessage) { Text("OK") }
+                            }
                         }
                     }
                 }
             }
         }
 
-        // ---------- Historial de movimientos (sin cambios) ----------
         item { Text("Historial de movimientos", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
 
         if (movements.isEmpty()) {
@@ -367,7 +362,6 @@ fun ProductDetailScreen(
         }
     }
 
-    // ---------- Confirmación de eliminación ----------
     if (showDeleteDialog && product != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -391,11 +385,6 @@ fun ProductDetailScreen(
     }
 }
 
-// =====================================================================
-//  Componentes
-// =====================================================================
-
-/** Recuadro con borde turquesa: ícono + etiqueta pequeña + valor. */
 @Composable
 private fun InfoChip(
     icon: ImageVector,
@@ -429,7 +418,6 @@ private fun InfoChip(
     }
 }
 
-/** Tabla: Lote | Caducidad | Cantidad | Ubicación. La caducidad se pinta según su estado. */
 @Composable
 private fun LotsTable(lots: List<LotEntity>) {
     Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
