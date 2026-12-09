@@ -53,7 +53,8 @@ import com.duoc.cappucare.viewmodel.AuthViewModel
 fun LoginScreen(
     viewModel: AuthViewModel,
     onLoginSuccess: () -> Unit,
-    onNavigateToRegister: () -> Unit
+    onNavigateToRegister: () -> Unit,
+    onNavigateToForgot: () -> Unit
 ) {
     val state by viewModel.loginState.collectAsState()
     var email by remember { mutableStateOf("") }
@@ -171,6 +172,10 @@ fun LoginScreen(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+
+        TextButton(onClick = onNavigateToForgot) {
+            Text("¿Olvidaste tu contraseña?", color = TealPrimary, fontWeight = FontWeight.Medium)
+        }
 
         TextButton(onClick = onNavigateToRegister) {
             Text("¿No tienes cuenta? Regístrate", color = TealPrimary, fontWeight = FontWeight.Medium)

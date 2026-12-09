@@ -163,7 +163,7 @@ fun RegisterScreen(
 }
 
 @Composable
-private fun AuthField(
+internal fun AuthField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,

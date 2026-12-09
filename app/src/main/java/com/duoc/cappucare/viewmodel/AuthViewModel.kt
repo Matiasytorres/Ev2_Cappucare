@@ -9,15 +9,18 @@ import com.duoc.cappucare.data.toAppUser
 import com.duoc.cappucare.model.AppUser
 import com.duoc.cappucare.model.LoginErrors
 import com.duoc.cappucare.model.PasswordHasher
+import com.duoc.cappucare.model.RecoverErrors
+import com.duoc.cappucare.model.RegisterErrors
 import com.duoc.cappucare.model.UserRole
 import com.duoc.cappucare.model.UserSession
 import com.duoc.cappucare.model.validateLogin
+import com.duoc.cappucare.model.validateRecoverEmail
+import com.duoc.cappucare.model.validateRegister
+import com.duoc.cappucare.model.validateReset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import com.duoc.cappucare.model.RegisterErrors
-import com.duoc.cappucare.model.validateRegister
 
 data class LoginUiState(
     val errors: LoginErrors = LoginErrors(),
@@ -31,14 +34,26 @@ data class RegisterUiState(
     val loading: Boolean = false
 )
 
-class AuthViewModel(database: AppDatabase) : ViewModel() {
+enum class RecoverStep { EMAIL, RESET }
+
+data class RecoverUiState(
+    val step: RecoverStep = RecoverStep.EMAIL,
+    val errors: RecoverErrors = RecoverErrors(),
+    val authError: String? = null,
+    val loading: Boolean = false,
+    val demoCode: String? = null
+)
+
+class AuthViewModel(
+    database: AppDatabase,
+    private val codeGenerator: () -> String = { (100000..999999).random().toString() }
+) : ViewModel() {
 
     private val dao = database.userDao()
 
     private val _loginState = MutableStateFlow(LoginUiState())
     val loginState: StateFlow<LoginUiState> = _loginState.asStateFlow()
 
-    // Carga los 4 usuarios iniciales la primera vez que se abre la app
     private val seedJob = viewModelScope.launch { seedUsersIfEmpty() }
 
     private suspend fun seedUsersIfEmpty() {
@@ -139,6 +154,80 @@ class AuthViewModel(database: AppDatabase) : ViewModel() {
 
     fun clearRegisterErrors() {
         _registerState.value = RegisterUiState()
+    }
+
+    private val _recoverState = MutableStateFlow(RecoverUiState())
+    val recoverState: StateFlow<RecoverUiState> = _recoverState.asStateFlow()
+
+    private var pendingEmail: String? = null
+    private var pendingCode: String? = null
+
+    fun requestRecoveryCode(email: String) {
+        val emailError = validateRecoverEmail(email)
+        if (emailError != null) {
+            _recoverState.value = RecoverUiState(errors = RecoverErrors(email = emailError))
+            return
+        }
+        viewModelScope.launch {
+            _recoverState.value = RecoverUiState(loading = true)
+            seedJob.join()
+            val cleanEmail = email.trim().lowercase()
+            try {
+                if (dao.getByEmail(cleanEmail) == null) {
+                    _recoverState.value = RecoverUiState(
+                        errors = RecoverErrors(email = "No existe una cuenta con este correo")
+                    )
+                    return@launch
+                }
+            } catch (e: Exception) {
+                _recoverState.value = RecoverUiState(authError = "No se pudo enviar el código. Intenta nuevamente")
+                return@launch
+            }
+            pendingEmail = cleanEmail
+            pendingCode = codeGenerator()
+            _recoverState.value = RecoverUiState(step = RecoverStep.RESET, demoCode = pendingCode)
+        }
+    }
+
+    fun resetPassword(code: String, password: String, confirm: String, onSuccess: () -> Unit) {
+        val email = pendingEmail
+        val expected = pendingCode
+        if (email == null || expected == null) {
+            _recoverState.value = RecoverUiState(authError = "Solicita un código primero")
+            return
+        }
+        val errors = validateReset(code, expected, password, confirm)
+        if (errors.hasErrors) {
+            _recoverState.value = _recoverState.value.copy(errors = errors, authError = null)
+            return
+        }
+        viewModelScope.launch {
+            _recoverState.value = _recoverState.value.copy(loading = true, errors = RecoverErrors(), authError = null)
+            try {
+                val user = dao.getByEmail(email) ?: throw IllegalStateException("Usuario no encontrado")
+                dao.update(user.copy(passwordHash = PasswordHasher.hash(password)))
+            } catch (e: Exception) {
+                _recoverState.value = _recoverState.value.copy(
+                    loading = false,
+                    authError = "No se pudo cambiar la contraseña. Intenta nuevamente"
+                )
+                return@launch
+            }
+            pendingEmail = null
+            pendingCode = null
+            _recoverState.value = RecoverUiState()
+            onSuccess()
+        }
+    }
+
+    fun clearRecoverErrors() {
+        _recoverState.value = _recoverState.value.copy(errors = RecoverErrors(), authError = null)
+    }
+
+    fun resetRecovery() {
+        pendingEmail = null
+        pendingCode = null
+        _recoverState.value = RecoverUiState()
     }
 
     fun clearLoginErrors() {

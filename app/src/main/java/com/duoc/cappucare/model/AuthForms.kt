@@ -55,15 +55,46 @@ fun validateRegister(
     phone = if (phone.isNotBlank() && !PHONE_REGEX.matches(phone.trim())) {
         "Teléfono no válido (8 a 15 dígitos)"
     } else null,
-    password = when {
-        password.isBlank() -> "La contraseña es obligatoria"
-        password.length < 6 -> "Mínimo 6 caracteres"
-        password.none { it.isLetter() } || password.none { it.isDigit() } -> "Debe incluir letras y números"
+    password = passwordError(password),
+    confirm = confirmError(password, confirm)
+)
+
+internal fun passwordError(password: String): String? = when {
+    password.isBlank() -> "La contraseña es obligatoria"
+    password.length < 6 -> "Mínimo 6 caracteres"
+    password.none { it.isLetter() } || password.none { it.isDigit() } -> "Debe incluir letras y números"
+    else -> null
+}
+
+internal fun confirmError(password: String, confirm: String): String? = when {
+    confirm.isBlank() -> "Confirma tu contraseña"
+    confirm != password -> "Las contraseñas no coinciden"
+    else -> null
+}
+
+data class RecoverErrors(
+    val email: String? = null,
+    val code: String? = null,
+    val password: String? = null,
+    val confirm: String? = null
+) {
+    val hasErrors: Boolean
+        get() = listOf(email, code, password, confirm).any { it != null }
+}
+
+fun validateRecoverEmail(email: String): String? = when {
+    email.isBlank() -> "Ingresa tu correo"
+    !EMAIL_REGEX.matches(email.trim()) -> "El correo no es válido"
+    else -> null
+}
+
+fun validateReset(code: String, expectedCode: String, password: String, confirm: String) = RecoverErrors(
+    code = when {
+        code.isBlank() -> "Ingresa el código"
+        code.trim().length != 6 || code.trim().any { !it.isDigit() } -> "El código tiene 6 dígitos"
+        code.trim() != expectedCode -> "Código incorrecto"
         else -> null
     },
-    confirm = when {
-        confirm.isBlank() -> "Confirma tu contraseña"
-        confirm != password -> "Las contraseñas no coinciden"
-        else -> null
-    }
+    password = passwordError(password),
+    confirm = confirmError(password, confirm)
 )

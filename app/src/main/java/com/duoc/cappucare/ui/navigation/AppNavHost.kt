@@ -18,6 +18,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.duoc.cappucare.data.AppDatabase
+import com.duoc.cappucare.ui.screens.ForgotPasswordScreen
 import com.duoc.cappucare.ui.screens.HistoryScreen
 import com.duoc.cappucare.ui.screens.HomeScreen
 import com.duoc.cappucare.ui.screens.InventoryScreen
@@ -36,6 +37,7 @@ import com.duoc.cappucare.viewmodel.ProductFormViewModelFactory
 object Routes {
     const val LOGIN        = "login"
     const val REGISTER     = "register"
+    const val FORGOT       = "forgot_password"
     const val HOME         = "home"
     const val INVENTORY    = "inventory"
     const val SCAN         = "scan"
@@ -87,7 +89,7 @@ fun AppNavHost(viewModel: CappucareViewModel) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            if (currentRoute != null && currentRoute != Routes.LOGIN && currentRoute != Routes.REGISTER) {
+            if (currentRoute != null && currentRoute !in listOf(Routes.LOGIN, Routes.REGISTER, Routes.FORGOT)) {
                 AppBottomBar(
                     selectedRoute = selectedRoute,
                     onNavigate    = { navigateTab(it) }
@@ -108,7 +110,8 @@ fun AppNavHost(viewModel: CappucareViewModel) {
                             popUpTo(Routes.LOGIN) { inclusive = true }
                         }
                     },
-                    onNavigateToRegister = { navController.navigate(Routes.REGISTER) }
+                    onNavigateToRegister = { navController.navigate(Routes.REGISTER) },
+                    onNavigateToForgot = { navController.navigate(Routes.FORGOT) }
                 )
             }
 
@@ -116,6 +119,14 @@ fun AppNavHost(viewModel: CappucareViewModel) {
                 RegisterScreen(
                     viewModel = authViewModel,
                     onRegistered = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Routes.FORGOT) {
+                ForgotPasswordScreen(
+                    viewModel = authViewModel,
+                    onDone = { navController.popBackStack() },
                     onBack = { navController.popBackStack() }
                 )
             }
