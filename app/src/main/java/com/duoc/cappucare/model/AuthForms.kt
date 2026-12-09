@@ -17,3 +17,53 @@ fun validateLogin(email: String, password: String) = LoginErrors(
     },
     password = if (password.isBlank()) "Ingresa tu contraseña" else null
 )
+
+private val NAME_REGEX = Regex("^[\\p{L} .'-]+$")
+private val PHONE_REGEX = Regex("^\\+?[0-9 ]{8,15}$")
+
+data class RegisterErrors(
+    val name: String? = null,
+    val email: String? = null,
+    val phone: String? = null,
+    val password: String? = null,
+    val confirm: String? = null
+) {
+    val hasErrors: Boolean
+        get() = listOf(name, email, phone, password, confirm).any { it != null }
+}
+
+fun validateRegister(
+    name: String,
+    email: String,
+    phone: String,
+    password: String,
+    confirm: String,
+    emailTaken: Boolean = false
+) = RegisterErrors(
+    name = when {
+        name.isBlank() -> "El nombre es obligatorio"
+        name.trim().length < 3 -> "Escribe al menos 3 caracteres"
+        !NAME_REGEX.matches(name.trim()) -> "Usa solo letras y espacios"
+        else -> null
+    },
+    email = when {
+        email.isBlank() -> "El correo es obligatorio"
+        !EMAIL_REGEX.matches(email.trim()) -> "El correo no es válido"
+        emailTaken -> "Este correo ya está registrado"
+        else -> null
+    },
+    phone = if (phone.isNotBlank() && !PHONE_REGEX.matches(phone.trim())) {
+        "Teléfono no válido (8 a 15 dígitos)"
+    } else null,
+    password = when {
+        password.isBlank() -> "La contraseña es obligatoria"
+        password.length < 6 -> "Mínimo 6 caracteres"
+        password.none { it.isLetter() } || password.none { it.isDigit() } -> "Debe incluir letras y números"
+        else -> null
+    },
+    confirm = when {
+        confirm.isBlank() -> "Confirma tu contraseña"
+        confirm != password -> "Las contraseñas no coinciden"
+        else -> null
+    }
+)

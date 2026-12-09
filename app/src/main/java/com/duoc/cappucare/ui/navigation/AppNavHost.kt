@@ -25,22 +25,23 @@ import com.duoc.cappucare.ui.screens.LoginScreen
 import com.duoc.cappucare.ui.screens.ProductDetailScreen
 import com.duoc.cappucare.ui.screens.ProductFormScreen
 import com.duoc.cappucare.ui.screens.ProfileScreen
+import com.duoc.cappucare.ui.screens.RegisterScreen
 import com.duoc.cappucare.ui.screens.ScannerScreen
+import com.duoc.cappucare.viewmodel.AuthViewModel
+import com.duoc.cappucare.viewmodel.AuthViewModelFactory
 import com.duoc.cappucare.viewmodel.CappucareViewModel
 import com.duoc.cappucare.viewmodel.ProductFormViewModel
 import com.duoc.cappucare.viewmodel.ProductFormViewModelFactory
-import com.duoc.cappucare.viewmodel.AuthViewModel
-import com.duoc.cappucare.viewmodel.AuthViewModelFactory
-
 
 object Routes {
-    const val LOGIN      = "login"
-    const val HOME       = "home"
-    const val INVENTORY  = "inventory"
-    const val SCAN       = "scan"
-    const val HISTORY    = "history"
-    const val PROFILE    = "profile"
-    const val DETAIL     = "detail/{sku}"
+    const val LOGIN        = "login"
+    const val REGISTER     = "register"
+    const val HOME         = "home"
+    const val INVENTORY    = "inventory"
+    const val SCAN         = "scan"
+    const val HISTORY      = "history"
+    const val PROFILE      = "profile"
+    const val DETAIL       = "detail/{sku}"
     const val PRODUCT_FORM = "product_form?sku={sku}&barcode={barcode}"
 
     fun detail(sku: String) = "detail/$sku"
@@ -62,22 +63,18 @@ fun AppNavHost(viewModel: CappucareViewModel) {
     val database      = remember { AppDatabase.getDatabase(context) }
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory(database))
 
-
     val products  by viewModel.products.collectAsState()
     val lowStock  by viewModel.lowStockProducts.collectAsState()
     val movements by viewModel.movements.collectAsState()
     val message   by viewModel.message.collectAsState()
 
-
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute   = backStackEntry?.destination?.route
-
 
     val selectedRoute = when (currentRoute) {
         Routes.DETAIL, Routes.PRODUCT_FORM -> Routes.INVENTORY
         else -> currentRoute
     }
-
 
     fun navigateTab(route: String) {
         navController.navigate(route) {
@@ -90,8 +87,7 @@ fun AppNavHost(viewModel: CappucareViewModel) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-
-            if (currentRoute != null && currentRoute != Routes.LOGIN) {
+            if (currentRoute != null && currentRoute != Routes.LOGIN && currentRoute != Routes.REGISTER) {
                 AppBottomBar(
                     selectedRoute = selectedRoute,
                     onNavigate    = { navigateTab(it) }
@@ -104,7 +100,6 @@ fun AppNavHost(viewModel: CappucareViewModel) {
             startDestination = Routes.LOGIN,
             modifier         = Modifier.padding(innerPadding)
         ) {
-
             composable(Routes.LOGIN) {
                 LoginScreen(
                     viewModel = authViewModel,
@@ -112,27 +107,36 @@ fun AppNavHost(viewModel: CappucareViewModel) {
                         navController.navigate(Routes.HOME) {
                             popUpTo(Routes.LOGIN) { inclusive = true }
                         }
-                    }
+                    },
+                    onNavigateToRegister = { navController.navigate(Routes.REGISTER) }
+                )
+            }
+
+            composable(Routes.REGISTER) {
+                RegisterScreen(
+                    viewModel = authViewModel,
+                    onRegistered = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() }
                 )
             }
 
             composable(Routes.HOME) {
                 HomeScreen(
-                    products            = products,
-                    lowStockList        = lowStock,
-                    movements           = movements,
-                    onNavigateToScan    = { navigateTab(Routes.SCAN) },
-                    onNavigateToAdd     = { navController.navigate(Routes.productForm()) },
+                    products              = products,
+                    lowStockList          = lowStock,
+                    movements             = movements,
+                    onNavigateToScan      = { navigateTab(Routes.SCAN) },
+                    onNavigateToAdd       = { navController.navigate(Routes.productForm()) },
                     onNavigateToInventory = { navigateTab(Routes.INVENTORY) }
                 )
             }
 
             composable(Routes.INVENTORY) {
                 InventoryScreen(
-                    products       = products,
-                    onProductClick = { sku -> navController.navigate(Routes.detail(sku)) },
-                    onAddProduct   = { navController.navigate(Routes.productForm()) },
-                    onRegisterSale = { sku -> navController.navigate(Routes.detail(sku)) },
+                    products         = products,
+                    onProductClick   = { sku -> navController.navigate(Routes.detail(sku)) },
+                    onAddProduct     = { navController.navigate(Routes.productForm()) },
+                    onRegisterSale   = { sku -> navController.navigate(Routes.detail(sku)) },
                     onRequestRestock = { sku -> navController.navigate(Routes.detail(sku)) }
                 )
             }

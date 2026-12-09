@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.duoc.cappucare.model.RegisterErrors
+import com.duoc.cappucare.model.validateRegister
 
 data class LoginUiState(
     val errors: LoginErrors = LoginErrors(),
@@ -23,6 +25,11 @@ data class LoginUiState(
     val loading: Boolean = false
 )
 
+data class RegisterUiState(
+    val errors: RegisterErrors = RegisterErrors(),
+    val authError: String? = null,
+    val loading: Boolean = false
+)
 
 class AuthViewModel(database: AppDatabase) : ViewModel() {
 
@@ -82,6 +89,56 @@ class AuthViewModel(database: AppDatabase) : ViewModel() {
                 onSuccess()
             }
         }
+    }
+
+    private val _registerState = MutableStateFlow(RegisterUiState())
+    val registerState: StateFlow<RegisterUiState> = _registerState.asStateFlow()
+
+    fun register(
+        name: String,
+        email: String,
+        phone: String,
+        password: String,
+        confirm: String,
+        onSuccess: () -> Unit
+    ) {
+        val errors = validateRegister(name, email, phone, password, confirm)
+        if (errors.hasErrors) {
+            _registerState.value = RegisterUiState(errors = errors)
+            return
+        }
+        viewModelScope.launch {
+            _registerState.value = RegisterUiState(loading = true)
+            seedJob.join()
+            val cleanEmail = email.trim().lowercase()
+            try {
+                if (dao.getByEmail(cleanEmail) != null) {
+                    _registerState.value = RegisterUiState(
+                        errors = validateRegister(name, email, phone, password, confirm, emailTaken = true)
+                    )
+                    return@launch
+                }
+                dao.insert(
+                    UserEntity(
+                        email = cleanEmail,
+                        name = name.trim(),
+                        passwordHash = PasswordHasher.hash(password),
+                        role = UserRole.VISITANTE.name,
+                        jobTitle = "Visitante",
+                        phone = phone.trim()
+                    )
+                )
+            } catch (e: Exception) {
+                _registerState.value = RegisterUiState(authError = "No se pudo crear la cuenta. Intenta nuevamente")
+                return@launch
+            }
+            _registerState.value = RegisterUiState()
+            onSuccess()
+        }
+    }
+
+    fun clearRegisterErrors() {
+        _registerState.value = RegisterUiState()
     }
 
     fun clearLoginErrors() {
