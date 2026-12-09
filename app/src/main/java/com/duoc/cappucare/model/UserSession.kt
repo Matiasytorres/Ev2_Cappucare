@@ -11,33 +11,16 @@ data class AppUser(
     val name: String,
     val email: String,
     val role: UserRole,
-    val jobTitle: String
+    val jobTitle: String,
+    val phone: String = ""
 )
 
 object UserSession {
     var currentUser: AppUser? = null
+        private set
 
-    private val users = listOf(
-        AppUser("Carlos Mendoza",  "admin@cappucare.com",    UserRole.ADMINISTRADOR, "Administrador del sistema"),
-        AppUser("Laura Godoy",     "farmacia@cappucare.com", UserRole.FARMACEUTICO,  "Farmacéutica"),
-        AppUser("Pedro Rojas",     "bodega@cappucare.com",   UserRole.BODEGUERO,     "Encargado de bodega"),
-        AppUser("Ana Soto",        "visita@cappucare.com",   UserRole.VISITANTE,     "Visitante")
-    )
-
-    private val passwords = mapOf(
-        "admin@cappucare.com"    to "admin123",
-        "farmacia@cappucare.com" to "farm123",
-        "bodega@cappucare.com"   to "bodega123",
-        "visita@cappucare.com"   to "visita123"
-    )
-
-    fun login(email: String, password: String): AppUser? {
-        val trimmedEmail = email.trim().lowercase()
-        val correctPassword = passwords[trimmedEmail] ?: return null
-        if (password != correctPassword) return null
-        val user = users.find { it.email == trimmedEmail } ?: return null
+    fun start(user: AppUser) {
         currentUser = user
-        return user
     }
 
     fun logout() {

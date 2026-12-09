@@ -29,6 +29,8 @@ import com.duoc.cappucare.ui.screens.ScannerScreen
 import com.duoc.cappucare.viewmodel.CappucareViewModel
 import com.duoc.cappucare.viewmodel.ProductFormViewModel
 import com.duoc.cappucare.viewmodel.ProductFormViewModelFactory
+import com.duoc.cappucare.viewmodel.AuthViewModel
+import com.duoc.cappucare.viewmodel.AuthViewModelFactory
 
 
 object Routes {
@@ -58,6 +60,7 @@ fun AppNavHost(viewModel: CappucareViewModel) {
     val context       = LocalContext.current
 
     val database      = remember { AppDatabase.getDatabase(context) }
+    val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory(database))
 
 
     val products  by viewModel.products.collectAsState()
@@ -104,6 +107,7 @@ fun AppNavHost(viewModel: CappucareViewModel) {
 
             composable(Routes.LOGIN) {
                 LoginScreen(
+                    viewModel = authViewModel,
                     onLoginSuccess = {
                         navController.navigate(Routes.HOME) {
                             popUpTo(Routes.LOGIN) { inclusive = true }
