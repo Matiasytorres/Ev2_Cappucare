@@ -18,6 +18,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.duoc.cappucare.data.AppDatabase
+import com.duoc.cappucare.data.remote.ApiClient
 import com.duoc.cappucare.ui.screens.EditProfileScreen
 import com.duoc.cappucare.ui.screens.ForgotPasswordScreen
 import com.duoc.cappucare.ui.screens.HistoryScreen
@@ -227,7 +228,7 @@ fun AppNavHost(viewModel: CappucareViewModel) {
                 val barcode = entry.arguments?.getString("barcode")
 
                 val formViewModel: ProductFormViewModel =
-                    viewModel(factory = ProductFormViewModelFactory(database))
+                    viewModel(factory = ProductFormViewModelFactory(database, ApiClient.api))
 
                 LaunchedEffect(sku, barcode) {
                     formViewModel.start(sku, barcode)

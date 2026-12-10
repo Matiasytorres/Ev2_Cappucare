@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId = "com.duoc.cappucare"
         minSdk = 28
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 

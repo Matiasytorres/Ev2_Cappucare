@@ -9,6 +9,11 @@ import com.duoc.cappucare.data.LotEntity
 import com.duoc.cappucare.data.MovementEntity
 import com.duoc.cappucare.data.MovementType
 import com.duoc.cappucare.data.ProductEntity
+import com.duoc.cappucare.data.remote.CappucareApi
+import com.duoc.cappucare.data.remote.MovementRequestDto
+import com.duoc.cappucare.data.remote.ProductDto
+import com.duoc.cappucare.data.remote.syncWithServer
+import com.duoc.cappucare.data.remote.toDto
 import com.duoc.cappucare.model.ExpiryUtils
 import com.duoc.cappucare.model.ProductFormErrors
 import com.duoc.cappucare.model.ProductFormUiState
@@ -21,14 +26,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
-/**
- * ViewModel del formulario Agregar/Editar producto (Guía 11).
- *  - state:  lo que el usuario ha escrito (MutableStateFlow)
- *  - errors: se calcula solo; empieza a mostrarse después del primer intento de guardar
- *            y luego se actualiza en vivo mientras el usuario corrige
- */
-class ProductFormViewModel(private val database: AppDatabase) : ViewModel() {
+
+class ProductFormViewModel(
+    private val database: AppDatabase,
+    private val api: CappucareApi? = null
+) : ViewModel() {
 
     private val dao = database.dao()
 
@@ -46,11 +50,7 @@ class ProductFormViewModel(private val database: AppDatabase) : ViewModel() {
     private var started = false
     private var original: ProductEntity? = null
 
-    /**
-     * Se llama una vez al abrir la pantalla.
-     *  - sku != null      -> modo edición (carga el producto)
-     *  - barcode != null  -> modo nuevo con el código ya escrito (viene del escáner)
-     */
+
     fun start(sku: String?, barcode: String?) {
         if (started) return
         started = true
@@ -88,7 +88,6 @@ class ProductFormViewModel(private val database: AppDatabase) : ViewModel() {
         }
     }
 
-    /** Modifica uno o varios campos: viewModel.update { it.copy(name = "...") } */
     fun update(transform: (ProductFormUiState) -> ProductFormUiState) {
         val old = _state.value
         val new = transform(old)
@@ -106,24 +105,26 @@ class ProductFormViewModel(private val database: AppDatabase) : ViewModel() {
             try {
                 if (s.isEdit) {
                     val orig = original ?: return@launch
-                    // Editar NO cambia stock ni vencimiento: eso se hace con movimientos y lotes
-                    dao.updateProduct(
-                        orig.copy(
-                            name = s.name.trim(),
-                            category = s.category,
-                            barcode = s.barcode.trim(),
-                            price = s.price.toInt(),
-                            brand = s.brand.trim(),
-                            location = s.location.trim(),
-                            unit = s.unit,
-                            minStock = s.minStock.toInt(),
-                            indications = s.indications.trim(),
-                            dosage = s.dosage.trim(),
-                            contraindications = s.contraindications.trim(),
-                            imageUri = s.imageUri
-                        )
+                    val updated = orig.copy(
+                        name = s.name.trim(),
+                        category = s.category,
+                        barcode = s.barcode.trim(),
+                        price = s.price.toInt(),
+                        brand = s.brand.trim(),
+                        location = s.location.trim(),
+                        unit = s.unit,
+                        minStock = s.minStock.toInt(),
+                        indications = s.indications.trim(),
+                        dosage = s.dosage.trim(),
+                        contraindications = s.contraindications.trim(),
+                        imageUri = s.imageUri
                     )
-                    onSuccess("Producto actualizado")
+                    dao.updateProduct(updated)
+                    onSuccess(
+                        syncWithServer(api, "Producto actualizado") { remote ->
+                            updateOnServer(remote, updated.toDto())
+                        }
+                    )
                 } else {
                     val sku = s.sku.trim()
                     if (dao.getProductBySku(sku) != null) {
@@ -149,7 +150,6 @@ class ProductFormViewModel(private val database: AppDatabase) : ViewModel() {
                         dosage = s.dosage.trim(),
                         contraindications = s.contraindications.trim()
                     )
-                    // Producto + lote + movimiento inicial: todo o nada
                     database.withTransaction {
                         dao.insertProduct(product)
                         if (stock > 0) {
@@ -172,22 +172,49 @@ class ProductFormViewModel(private val database: AppDatabase) : ViewModel() {
                             )
                         }
                     }
-                    onSuccess("Producto registrado")
+                    onSuccess(
+                        syncWithServer(api, "Producto registrado") { remote ->
+                            // El stock llega al servidor como movimiento (queda registrado), no en el alta
+                            createOnServer(remote, product.toDto().copy(stock = 0))
+                            if (stock > 0) {
+                                remote.registerMovement(
+                                    MovementRequestDto(sku, MovementType.INGRESO.name, stock, "Registro inicial", "")
+                                )
+                            }
+                        }
+                    )
                 }
             } finally {
                 _state.update { it.copy(saving = false) }
             }
         }
     }
+
+    private suspend fun createOnServer(remote: CappucareApi, dto: ProductDto) {
+        try {
+            remote.createProduct(dto)
+        } catch (e: HttpException) {
+            if (e.code() == 409) remote.updateProduct(dto.sku, dto) else throw e
+        }
+    }
+
+    private suspend fun updateOnServer(remote: CappucareApi, dto: ProductDto) {
+        try {
+            remote.updateProduct(dto.sku, dto)
+        } catch (e: HttpException) {
+            if (e.code() == 404) remote.createProduct(dto) else throw e
+        }
+    }
 }
 
 class ProductFormViewModelFactory(
-    private val database: AppDatabase
+    private val database: AppDatabase,
+    private val api: CappucareApi? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ProductFormViewModel::class.java)) {
-            return ProductFormViewModel(database) as T
+            return ProductFormViewModel(database, api) as T
         }
         throw IllegalArgumentException("ViewModel desconocido: ${modelClass.name}")
     }
