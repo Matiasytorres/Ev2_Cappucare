@@ -1,6 +1,7 @@
 package com.duoc.cappucare.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,10 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material.icons.filled.Help
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
@@ -28,8 +30,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -72,6 +72,7 @@ fun ProfileScreen(
     products: List<ProductEntity> = emptyList(),
     movements: List<MovementEntity> = emptyList(),
     lowStockCount: Int = 0,
+    onEditProfile: () -> Unit = {},
     onLogout: () -> Unit
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -83,9 +84,8 @@ fun ProfileScreen(
             set(Calendar.SECOND, 0);      set(Calendar.MILLISECOND, 0)
         }.timeInMillis
     }
-    val todayMovements = remember(movements) { movements.filter { it.date >= todayStart } }
-    val scannedToday   = remember(todayMovements) { todayMovements.size }
-    val lotsRegistered = remember(movements) { movements.count { it.type == MovementType.INGRESO } }
+    val movementsToday = remember(movements) { movements.count { it.date >= todayStart } }
+    val entriesRegistered = remember(movements) { movements.count { it.type == MovementType.INGRESO } }
 
     Column(
         modifier = Modifier
@@ -160,30 +160,32 @@ fun ProfileScreen(
             }
         }
 
-        ProfileCard(title = "Registro y Licencia") {
-            ProfileRow(Icons.Default.Badge,    "Matrícula profesional N°: 18492-F")
-            ProfileRow(Icons.Default.Schedule, "Vigencia: 12/2028")
-            ProfileRow(Icons.Default.Place,    "Sucursal Central: San Bernardo, Chile")
+        ProfileCard(title = "Cuenta") {
+            ProfileRow(
+                Icons.Default.Badge,
+                "Rol: ${user?.role?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "-"}"
+            )
+            ProfileRow(Icons.Default.Place, "Sucursal Central: San Bernardo, Chile")
         }
 
         ProfileCard(title = "Actividad") {
-            ProfileRow(Icons.Default.QrCodeScanner, "Productos escaneados hoy: $scannedToday")
-            ProfileRow(Icons.Default.Warning,        "Alertas de stock / Vencimientos: $lowStockCount pendientes")
-            ProfileRow(Icons.Default.Inventory,      "Lotes registrados: $lotsRegistered")
+            ProfileRow(Icons.Default.QrCodeScanner, "Movimientos de hoy: $movementsToday")
+            ProfileRow(Icons.Default.Warning, "Alertas de stock / Vencimientos: $lowStockCount pendientes")
+            ProfileRow(Icons.Default.Inventory, "Ingresos registrados: $entriesRegistered")
         }
 
         ProfileCard(title = "Contacto") {
-            ProfileRow(Icons.Default.Email,    "laura.godoy@cappucare.com")
-            ProfileRow(Icons.Default.Phone,    "+56 9 1234 5678")
-            ProfileRow(Icons.Default.Schedule, "Turno Mañana (08:00 – 16:00)")
+            ProfileRow(Icons.Default.Email, user?.email ?: "-")
+            ProfileRow(
+                Icons.Default.Phone,
+                user?.phone?.ifBlank { "Sin teléfono registrado" } ?: "Sin teléfono registrado"
+            )
         }
 
         ProfileCard(title = "Ajustes de cuenta") {
-            SettingsRow(icon = Icons.Default.Help,     label = "Ayuda")
+            SettingsRow(icon = Icons.Default.Edit, label = "Editar perfil", onClick = onEditProfile)
             HorizontalDivider(modifier = Modifier.padding(horizontal = 8.dp))
-            SettingsRow(icon = Icons.Default.Lock,     label = "Seguridad y contraseñas")
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 8.dp))
-            SettingsRow(icon = Icons.Default.Settings, label = "Configuración general")
+            SettingsRow(icon = Icons.Default.Lock, label = "Cambiar contraseña", onClick = onEditProfile)
         }
 
         Button(
@@ -204,7 +206,7 @@ fun ProfileScreen(
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             title = { Text("¿Cerrar sesión?") },
-            text  = { Text("Se cerrará tu sesión actual y volverás a la pantalla de inicio.") },
+            text = { Text("Se cerrará tu sesión actual y volverás a la pantalla de inicio.") },
             confirmButton = {
                 TextButton(onClick = {
                     showLogoutDialog = false
@@ -245,16 +247,18 @@ private fun ProfileRow(icon: ImageVector, text: String) {
 }
 
 @Composable
-private fun SettingsRow(icon: ImageVector, label: String) {
+private fun SettingsRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = TealPrimary, modifier = Modifier.size(22.dp))
         Spacer(modifier = Modifier.width(12.dp))
         Text(label, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.Gray)
     }
 }
 
@@ -262,9 +266,9 @@ private fun SettingsRow(icon: ImageVector, label: String) {
 @Composable
 private fun ProfileScreenPreview() {
     ProfileScreen(
-        products      = emptyList(),
-        movements     = emptyList(),
+        products = emptyList(),
+        movements = emptyList(),
         lowStockCount = 3,
-        onLogout      = {}
+        onLogout = {}
     )
 }

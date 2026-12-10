@@ -40,21 +40,14 @@ fun validateRegister(
     confirm: String,
     emailTaken: Boolean = false
 ) = RegisterErrors(
-    name = when {
-        name.isBlank() -> "El nombre es obligatorio"
-        name.trim().length < 3 -> "Escribe al menos 3 caracteres"
-        !NAME_REGEX.matches(name.trim()) -> "Usa solo letras y espacios"
-        else -> null
-    },
+    name = nameError(name),
     email = when {
         email.isBlank() -> "El correo es obligatorio"
         !EMAIL_REGEX.matches(email.trim()) -> "El correo no es válido"
         emailTaken -> "Este correo ya está registrado"
         else -> null
     },
-    phone = if (phone.isNotBlank() && !PHONE_REGEX.matches(phone.trim())) {
-        "Teléfono no válido (8 a 15 dígitos)"
-    } else null,
+    phone = phoneError(phone),
     password = passwordError(password),
     confirm = confirmError(password, confirm)
 )
@@ -97,4 +90,46 @@ fun validateReset(code: String, expectedCode: String, password: String, confirm:
     },
     password = passwordError(password),
     confirm = confirmError(password, confirm)
+)
+
+internal fun nameError(name: String): String? = when {
+    name.isBlank() -> "El nombre es obligatorio"
+    name.trim().length < 3 -> "Escribe al menos 3 caracteres"
+    !NAME_REGEX.matches(name.trim()) -> "Usa solo letras y espacios"
+    else -> null
+}
+
+internal fun phoneError(phone: String): String? =
+    if (phone.isNotBlank() && !PHONE_REGEX.matches(phone.trim())) {
+        "Teléfono no válido (8 a 15 dígitos)"
+    } else null
+
+data class ProfileErrors(
+    val name: String? = null,
+    val phone: String? = null
+) {
+    val hasErrors: Boolean get() = name != null || phone != null
+}
+
+fun validateProfile(name: String, phone: String) = ProfileErrors(
+    name = nameError(name),
+    phone = phoneError(phone)
+)
+
+data class PasswordChangeErrors(
+    val current: String? = null,
+    val password: String? = null,
+    val confirm: String? = null
+) {
+    val hasErrors: Boolean get() = current != null || password != null || confirm != null
+}
+
+fun validateChangePassword(current: String, newPassword: String, confirm: String) = PasswordChangeErrors(
+    current = if (current.isBlank()) "Ingresa tu contraseña actual" else null,
+    password = when {
+        passwordError(newPassword) != null -> passwordError(newPassword)
+        newPassword == current -> "Debe ser distinta a la actual"
+        else -> null
+    },
+    confirm = confirmError(newPassword, confirm)
 )

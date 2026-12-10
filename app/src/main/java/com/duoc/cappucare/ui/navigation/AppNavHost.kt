@@ -18,6 +18,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.duoc.cappucare.data.AppDatabase
+import com.duoc.cappucare.ui.screens.EditProfileScreen
 import com.duoc.cappucare.ui.screens.ForgotPasswordScreen
 import com.duoc.cappucare.ui.screens.HistoryScreen
 import com.duoc.cappucare.ui.screens.HomeScreen
@@ -38,6 +39,7 @@ object Routes {
     const val LOGIN        = "login"
     const val REGISTER     = "register"
     const val FORGOT       = "forgot_password"
+    const val EDIT_PROFILE = "edit_profile"
     const val HOME         = "home"
     const val INVENTORY    = "inventory"
     const val SCAN         = "scan"
@@ -75,6 +77,7 @@ fun AppNavHost(viewModel: CappucareViewModel) {
 
     val selectedRoute = when (currentRoute) {
         Routes.DETAIL, Routes.PRODUCT_FORM -> Routes.INVENTORY
+        Routes.EDIT_PROFILE -> Routes.PROFILE
         else -> currentRoute
     }
 
@@ -241,11 +244,19 @@ fun AppNavHost(viewModel: CappucareViewModel) {
                     products      = products,
                     movements     = movements,
                     lowStockCount = lowStock.size,
+                    onEditProfile = { navController.navigate(Routes.EDIT_PROFILE) },
                     onLogout = {
                         navController.navigate(Routes.LOGIN) {
                             popUpTo(navController.graph.id) { inclusive = true }
                         }
                     }
+                )
+            }
+
+            composable(Routes.EDIT_PROFILE) {
+                EditProfileScreen(
+                    viewModel = authViewModel,
+                    onBack = { navController.popBackStack() }
                 )
             }
         }
