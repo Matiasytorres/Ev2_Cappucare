@@ -6,13 +6,14 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [ProductEntity::class, MovementEntity::class, LotEntity::class],
-    version = 3,
+    entities = [ProductEntity::class, MovementEntity::class, LotEntity::class, UserEntity::class],
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun dao(): CappucareDao
+    abstract fun userDao(): UserDao
 
     companion object {
         @Volatile

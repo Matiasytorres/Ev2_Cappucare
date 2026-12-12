@@ -14,13 +14,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.cappucare.data.MovementEntity
 import com.duoc.cappucare.data.ProductEntity
+import com.duoc.cappucare.model.UserSession
 import com.duoc.cappucare.ui.theme.*
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.duoc.cappucare.viewmodel.HealthViewModel
 import com.duoc.cappucare.viewmodel.HealthUiState
-
+import com.duoc.cappucare.viewmodel.HealthViewModel
 
 @Composable
 fun HomeScreen(
@@ -44,8 +44,9 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("¡Hola, Laura!", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Encargada de bodega", fontSize = 12.sp, color = Color.Gray)
+                val user = UserSession.currentUser
+                Text("¡Hola, ${user?.name ?: "Usuario"}!", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(user?.jobTitle ?: "", fontSize = 12.sp, color = Color.Gray)
             }
             Icon(Icons.Default.AccountCircle, contentDescription = "Perfil", modifier = Modifier.size(40.dp))
         }
@@ -97,11 +98,14 @@ fun HomeScreen(
 
         Text("Accesos rápidos", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
             QuickActionButton("Escanear", Icons.Default.QrCodeScanner, onNavigateToScan, Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(8.dp))
-            QuickActionButton("Nuevo Ingreso", Icons.Default.AddBox, onNavigateToAdd, Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(8.dp))
+            if (UserSession.canAddProducts()) {
+                QuickActionButton("Nuevo Ingreso", Icons.Default.AddBox, onNavigateToAdd, Modifier.weight(1f))
+            }
             QuickActionButton("Inventario", Icons.Default.List, onNavigateToInventory, Modifier.weight(1f))
         }
 
