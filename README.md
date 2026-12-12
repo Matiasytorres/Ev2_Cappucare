@@ -25,15 +25,35 @@ Cappucare vende productos e insumos médicos y necesita mantener un control prec
 
 | Módulo | Descripción |
 | :--- | :--- |
-| **Inicio de sesión** | Pantalla de acceso con correo y contraseña (acceso simulado en este prototipo). |
+| **Inicio de sesión** | Acceso con correo y contraseña validados contra los usuarios guardados en Room (contraseñas con hash SHA-256). |
+| **Registro** | Creación de cuentas con validación por campo y correo único. Las cuentas nuevas quedan con rol *Visitante*. |
+| **Recuperar contraseña** | Cambio de contraseña con un código de verificación de 6 dígitos simulado (se muestra en pantalla). |
 | **Inicio (Home)** | Saludo al usuario, alerta de productos con stock bajo, resumen de inventario y accesos rápidos. |
 | **Inventario** | Listado de productos con búsqueda (nombre, SKU o código de barras), filtro por categoría y resumen. Acciones rápidas: *Registrar venta* o *Pedir reposición* según el nivel de stock. |
 | **Detalle de producto** | Ficha completa: información general, lotes y vencimientos, información médica (indicaciones, dosis, contraindicaciones) e historial de movimientos del producto. Permite editar y eliminar. |
 | **Registro de movimientos** | Ingreso o salida (venta) con cantidad, motivo y responsable. Valida que no se pueda dejar el stock en negativo y envía el movimiento al microservicio. |
-| **Agregar / editar producto** | Formulario con validaciones por campo, listas desplegables (categoría y unidad), selector de fecha de vencimiento y número de lote. |
+| **Agregar / editar producto** | Formulario con validaciones por campo, listas desplegables (categoría y unidad), selector de fecha de vencimiento, número de lote y foto desde la galería. |
 | **Escáner** | Lectura de códigos QR, EAN-13 y EAN-8 con CameraX + ML Kit, linterna y entrada manual del código. Si el producto no existe, ofrece registrarlo con el código ya cargado. |
 | **Historial** | Registro de todos los movimientos con búsqueda y filtro por categoría. |
-| **Perfil** | Datos del usuario, actividad y cierre de sesión con confirmación. |
+| **Perfil** | Datos y rol del usuario, edición de nombre y teléfono, cambio de contraseña, actividad y cierre de sesión con confirmación. |
+
+### Roles y permisos
+
+| Rol | Agregar productos | Registrar movimientos | Eliminar productos |
+| :--- | :---: | :---: | :---: |
+| Administrador | ✅ | ✅ | ✅ |
+| Farmacéutico | ✅ | ✅ | ❌ |
+| Bodeguero | ❌ | ✅ | ❌ |
+| Visitante | ❌ | ❌ | ❌ |
+
+Usuarios ficticios de prueba:
+
+| Rol | Correo | Contraseña |
+| :--- | :--- | :--- |
+| Administrador | `admin@cappucare.com` | `admin123` |
+| Farmacéutico | `farmacia@cappucare.com` | `farm123` |
+| Bodeguero | `bodega@cappucare.com` | `bodega123` |
+| Visitante | `visita@cappucare.com` | `visita123` |
 
 ### Reglas de negocio implementadas
 * Un SKU es único; no se pueden registrar dos productos con el mismo código.
@@ -63,30 +83,18 @@ app/src/main/java/com/duoc/cappucare/
 ├── MainActivity.kt
 ├── data/                  # Capa de datos (Room)
 │   ├── AppDatabase.kt
-│   ├── CappucareDao.kt
-│   ├── ProductEntity.kt
-│   ├── MovementEntity.kt
-│   ├── LotEntity.kt
+│   ├── CappucareDao.kt, UserDao.kt
+│   ├── ProductEntity.kt, MovementEntity.kt, LotEntity.kt, UserEntity.kt
 │   ├── model/             # Modelos de API externa (GlobalHealthStats)
-│   └── remote/            # Retrofit: comunicación con el microservicio y API externa
-│       ├── ApiClient.kt         # Cliente Retrofit + OkHttp (BASE_URL)
-│       ├── CappucareApi.kt      # Contrato de endpoints del microservicio
-│       ├── ApiModels.kt         # DTOs y mapeos entidad <-> DTO
-│       ├── HealthApiService.kt  # Contrato de endpoints de API externa
-│       └── RetrofitInstance.kt  # Instancia Retrofit para API externa
-├── model/
-│   └── ProductForm.kt     # Estado, errores y validaciones del formulario
+│   └── remote/            # Retrofit: microservicio y API externa
+├── model/                 # Validaciones, sesión y roles, hash, operaciones de stock
 ├── repository/
 │   └── HealthRepository.kt
-├── viewmodel/
-│   ├── CappucareViewmodel.kt      # Estado global: productos, stock bajo, movimientos y sincronización
-│   ├── ProductFormViewModel.kt    # Lógica del formulario agregar/editar
-│   └── HealthViewModel.kt         # Estado de consulta a la API externa
+├── viewmodel/             # Auth, Cappucare, ProductForm y Health
 └── ui/
     ├── components/        # Componentes reutilizables (AppLogoHeader)
     ├── navigation/        # AppNavHost (rutas) y AppBottomBar
-    ├── screens/           # Login, Home, Inventory, ProductDetail, ProductForm,
-    │                      # Scanner, History, Profile
+    ├── screens/           # Pantallas Compose
     └── theme/             # Color, Type, Theme
 ```
 
@@ -97,7 +105,14 @@ app/src/main/java/com/duoc/cappucare/
 * **`movements`**: `id`, `productSku` (FK), `fecha`, `tipo` (`INGRESO` / `SALIDA`), `cantidad`, `motivo` y `responsable`.
 * **`lots`**: `id`, `productSku` (FK), `número de lote`, `vencimiento`, `cantidad` y `ubicación`.
 
+* **`users`**: `email` (PK), `nombre`, `hash de contraseña`, `rol`, `cargo` y `teléfono`.
+
 Las relaciones usan `ON DELETE CASCADE`: al eliminar un producto se eliminan sus lotes y movimientos.
+
+---
+
+### Programación orientada a objetos
+El cálculo del stock usa herencia y polimorfismo (`model/MovementOperation.kt`): `Entry` y `Exit` heredan de la clase abstracta `MovementOperation` y cada una sobrescribe `newStock()`.
 
 ---
 
@@ -173,10 +188,11 @@ Invoke-RestMethod http://localhost:8080/api/movements
 * `ApiClient` configura Retrofit + OkHttp (timeouts de 5 s de conexión y 10 s de lectura) con conversor Gson.
 * `CappucareApi` declara los endpoints del microservicio como funciones `suspend`.
 * Al iniciar la app, `syncFromServer()` descarga los productos del servidor y los guarda en Room. Se muestra el mensaje `"Sincronizado con el servidor (N productos)"`.
+* Al crear o editar un producto desde el formulario, se envía con `POST` o `PUT`. Si el servidor responde `409` al crear, se actualiza; si responde `404` al editar, se crea.
 * Al registrar una venta o un ingreso, el movimiento se guarda primero en Room (transacción) y luego se envía con `POST /api/movements`.
-  * **Resultado visible para el usuario:**
-    * `"Movimiento registrado y sincronizado"`: el servidor lo recibió.
-    * `"Movimiento registrado (solo local: …)"`: no hubo conexión o el servidor lo rechazó. El dato queda en el dispositivo y el mensaje indica la causa (código HTTP o tipo de error).
+    * **Resultado visible para el usuario:**
+        * `"Movimiento registrado y sincronizado"`: el servidor lo recibió.
+        * `"Movimiento registrado (solo local: …)"`: no hubo conexión o el servidor lo rechazó. El dato queda en el dispositivo y el mensaje indica la causa (código HTTP o tipo de error).
 * **Recuperación automática:** si el servidor no conoce el producto (`404`) o tiene un stock distinto (`422`), la app deja el producto del servidor igual al local y reintenta el movimiento una vez.
 
 ### Dirección del servidor (`BASE_URL`)
@@ -221,7 +237,7 @@ Además del microservicio propio, la aplicación consume la API pública **Disea
 * **Cámara y escaneo:** CameraX 1.6.1 + ML Kit Barcode Scanning 17.3.0
 * **Imágenes:** Coil 2.7.0
 * **Android Gradle Plugin:** 9.4.1
-* **SDK:** `minSdk 28` · `targetSdk / compileSdk 37`
+* **SDK:** `minSdk 28` · `targetSdk 36` · `compileSdk 37`
 
 ### Microservicio
 * Kotlin 2.1.10 · Spring Boot 3.5.7 · Spring Web · Spring Data JPA · Bean Validation
@@ -246,7 +262,7 @@ Además del microservicio propio, la aplicación consume la API pública **Disea
 3. Abrir la carpeta en Android Studio y esperar la sincronización de Gradle.
 4. Seleccionar un dispositivo o emulador (y ajustar `BASE_URL` si es un dispositivo físico).
 5. Ejecutar con **▶ Run 'app'**.
-6. En la pantalla de acceso, pulsar **Iniciar Sesión** (el acceso es simulado).
+6. Iniciar sesión con uno de los usuarios de prueba o crear una cuenta.
 
 > La app también funciona sin el microservicio: usa solo los datos locales y avisa que no hay conexión con el servidor. Al primer arranque la base de datos se carga automáticamente con productos de ejemplo ficticios (paracetamol, guantes de nitrilo, mascarillas, alcohol gel, jeringas), algunos con stock bajo para visualizar las alertas.
 
@@ -255,13 +271,21 @@ Además del microservicio propio, la aplicación consume la API pública **Disea
 | :--- | :--- |
 | `INTERNET` | Comunicación con el microservicio y API externa. |
 | `CAMERA` | Escaneo de códigos QR y de barras (se solicita al abrir el escáner). |
+| `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE` | Declarados para el acceso a imágenes. |
 | `POST_NOTIFICATIONS` | Declarado para avisos de stock mínimo. |
 
 ---
 
 ## 🗺️ Estado del proyecto
 
-Implementado: login simulado, navegación con barra inferior, inventario con búsqueda y filtros, detalle de producto, registro de movimientos con validación de stock, formulario con validaciones, escáner QR/códigos de barras, historial, perfil, persistencia local con Room, microservicio Spring Boot, consumo de API externa e integración Retrofit con sincronización de productos y movimientos, más suite de pruebas unitarias.
+Implementado: autenticación con roles, registro, recuperación de contraseña, edición de perfil, inventario con búsqueda y filtros, detalle de producto, movimientos con validación de stock, formulario con validaciones y foto, escáner QR/códigos de barras, historial, persistencia local con Room, microservicio Spring Boot, consumo de API externa, sincronización de productos y movimientos, y pruebas unitarias.
+
+### Pruebas unitarias
+Están en `app/src/test/` y se ejecutan con:
+
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
 
 ---
 
@@ -285,7 +309,7 @@ El ejecutable de producción fue generado y firmado digitalmente mediante Androi
 
 * **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105) — Sección 004D
 * **Profesor:** José Miguel Candia
-* **Repositorio GitHub:** [https://github.com/Matiasytorres/Ev2_Cappucare](https://github.com/Matiasytorres/Ev2_Cappucare) (ramas por feature y commits descriptivos de ambos integrantes)
+* **Repositorio GitHub:** [https://github.com/Matiasytorres/Ev2_Cappucare](https://github.com/Matiasytorres/Ev2_Cappucare) (commits descriptivos de ambos integrantes)
 * **Tablero Trello:** [Tablero Ev2 - Cappucare](https://trello.com/invite/b/6ad6744c26adca991b561b84/ATTI5ddc038ea35f1a01550a2a48796b7c26AFA2611F/ev2cappucare) (planificación distribuida: *Por hacer · En curso · Finalizado*)
 
 ---
