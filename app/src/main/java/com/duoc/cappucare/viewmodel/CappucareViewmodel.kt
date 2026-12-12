@@ -14,6 +14,7 @@ import com.duoc.cappucare.data.remote.CappucareApi
 import com.duoc.cappucare.data.remote.MovementRequestDto
 import com.duoc.cappucare.data.remote.toDto
 import com.duoc.cappucare.data.remote.toEntity
+import com.duoc.cappucare.model.MovementOperation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,7 +78,7 @@ class CappucareViewModel(
     fun lotsFor(sku: String): Flow<List<LotEntity>> = dao.getLotsByProduct(sku)
 
     /** Descarga los productos del microservicio y los guarda en Room. */
-    fun syncFromServer() {
+    fun syncFromServer(silent: Boolean = false) {
         val remote = api ?: return
         viewModelScope.launch {
             try {
@@ -99,10 +100,10 @@ class CappucareViewModel(
                         }
                     }
                 }
-                _message.value = "Sincronizado con el servidor (${products.size} productos)"
+                if (!silent) _message.value = "Sincronizado con el servidor (${products.size} productos)"
             } catch (e: Exception) {
                 Log.e("Cappucare", "Fallo al descargar productos", e)
-                _message.value = "Sin conexión con el servidor: se usan datos locales"
+                if (!silent) _message.value = "Sin conexión con el servidor: se usan datos locales"
             }
         }
     }
@@ -198,10 +199,7 @@ class CappucareViewModel(
                 val product = dao.getProductBySku(sku)
                     ?: return@withTransaction "Producto no encontrado"
 
-                val newStock = when (type) {
-                    MovementType.INGRESO -> product.stock + quantity
-                    MovementType.SALIDA -> product.stock - quantity
-                }
+                val newStock = MovementOperation.from(type).newStock(product.stock, quantity)
                 if (newStock < 0) {
                     return@withTransaction "Stock insuficiente: hay ${product.stock} unidades"
                 }

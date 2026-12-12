@@ -1,6 +1,9 @@
 package com.duoc.cappucare.ui.screens
 
+import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,13 +68,6 @@ import com.duoc.cappucare.ui.theme.TealDark
 import com.duoc.cappucare.ui.theme.TealPrimary
 import com.duoc.cappucare.viewmodel.ProductFormViewModel
 
-/**
- * Pantalla Agregar/Editar producto (mockup "Agregar / editar producto").
- * Sirve para tres casos, según los argumentos con que se navegue:
- *  - nuevo producto
- *  - nuevo producto con código de barras precargado (viene del escáner)
- *  - editar un producto existente
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductFormScreen(
@@ -83,6 +78,15 @@ fun ProductFormScreen(
     val errors by viewModel.errors.collectAsState()
     val context = LocalContext.current
     var showDatePicker by remember { mutableStateOf(false) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            viewModel.update { s -> s.copy(imageUri = it.toString()) }
+        }
+    }
 
     if (state.loading) {
         Box(
@@ -100,7 +104,6 @@ fun ProductFormScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // ---------- Encabezado ----------
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -112,7 +115,6 @@ fun ProductFormScreen(
                 )
             }
 
-            // ---------- Foto (se conecta con la tarjeta ImagenInteligente) ----------
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -123,11 +125,7 @@ fun ProductFormScreen(
                         .clip(CircleShape)
                         .background(Color.White)
                         .border(2.dp, TealPrimary, CircleShape)
-                        .clickable {
-                            // TODO (tarjeta ImagenInteligente): abrir cámara o galería y guardar
-                            // el resultado con viewModel.update { it.copy(imageUri = uri.toString()) }
-                            Toast.makeText(context, "La foto se activa con la integración de cámara", Toast.LENGTH_SHORT).show()
-                        },
+                        .clickable { galleryLauncher.launch(arrayOf("image/*")) },
                     contentAlignment = Alignment.Center
                 ) {
                     if (state.imageUri != null) {
@@ -147,10 +145,9 @@ fun ProductFormScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Text("Toca para agregar foto", fontSize = 14.sp)
+                Text("Toca para agregar foto desde galería", fontSize = 14.sp)
             }
 
-            // ---------- Datos generales ----------
             SectionTitle("Datos generales")
             FormField(
                 label = "Código SKU",
@@ -195,7 +192,6 @@ fun ProductFormScreen(
                 error = null
             )
 
-            // ---------- Inventario ----------
             SectionTitle("Inventario")
             FormField(
                 label = "Ubicación de almacenamiento",
@@ -220,7 +216,6 @@ fun ProductFormScreen(
                     keyboardType = KeyboardType.Number,
                     modifier = Modifier.weight(1f)
                 )
-                // El stock inicial solo se pide al crear; después cambia con movimientos
                 if (!state.isEdit) {
                     FormField(
                         label = "Cantidad inicial",
@@ -233,7 +228,6 @@ fun ProductFormScreen(
                 }
             }
 
-            // ---------- Lote y vencimiento (solo al crear) ----------
             if (!state.isEdit) {
                 SectionTitle("Lote y vencimiento")
                 FormField(
@@ -243,7 +237,6 @@ fun ProductFormScreen(
                     error = null,
                     placeholder = "Ej: 2026A"
                 )
-                // Campo de solo lectura: al tocarlo se abre el calendario
                 Box {
                     OutlinedTextField(
                         value = state.expiryMillis?.let { ExpiryUtils.format(it) }.orEmpty(),
@@ -264,7 +257,6 @@ fun ProductFormScreen(
                 }
             }
 
-            // ---------- Información médica ----------
             SectionTitle("Información médica (opcional)")
             FormField(
                 label = "Indicaciones",
@@ -288,7 +280,6 @@ fun ProductFormScreen(
                 minLines = 2
             )
 
-            // ---------- Botones ----------
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
@@ -319,7 +310,6 @@ fun ProductFormScreen(
         }
     }
 
-    // ---------- Calendario ----------
     if (showDatePicker) {
         val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.expiryMillis)
         DatePickerDialog(
@@ -339,10 +329,6 @@ fun ProductFormScreen(
     }
 }
 
-// =====================================================================
-//  Componentes reutilizables del formulario
-// =====================================================================
-
 @Composable
 private fun SectionTitle(text: String) {
     Spacer(modifier = Modifier.height(8.dp))
@@ -356,7 +342,6 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = TealPrimary
 )
 
-/** Campo de texto con error: isError + supportingText (Guía 11). */
 @Composable
 private fun FormField(
     label: String,
@@ -386,7 +371,6 @@ private fun FormField(
     )
 }
 
-/** Menú desplegable simple: campo de solo lectura + DropdownMenu. */
 @Composable
 private fun DropdownField(
     label: String,
@@ -409,7 +393,6 @@ private fun DropdownField(
             colors = fieldColors(),
             modifier = Modifier.fillMaxWidth()
         )
-        // Capa transparente que recibe el toque y abre el menú
         Box(
             modifier = Modifier
                 .matchParentSize()
